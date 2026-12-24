@@ -1,0 +1,1405 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  CONTRIBUTOR
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  PENDING_INVITATION
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum Locale {
+  FR
+  AR
+}
+
+enum EmailClaimKind {
+  ACCOUNT
+  INVITATION
+  EMAIL_CHANGE
+}
+
+enum VerificationPurpose {
+  ACCOUNT
+  INVITATION
+  EMAIL_CHANGE
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum TokenStatus {
+  ACTIVE
+  USED
+  EXPIRED
+  REVOKED
+}
+
+enum MfaMethod {
+  TOTP
+  WEBAUTHN
+  RECOVERY_CODE
+}
+
+enum AuditActorKind {
+  USER
+  SYSTEM
+  OPERATOR
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+
+enum RecoveryCaseStatus {
+  OPEN
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum RecoveryDecision {
+  APPROVE
+  REJECT
+}
+
+enum ContentStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CHANGES_REQUESTED
+  REJECTED
+  APPROVED
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum ResourceKind {
+  IMAGE
+  AUDIO
+  VIDEO
+  DOCUMENT
+  EXTERNAL_LINK
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum QuestionType {
+  SINGLE
+  MULTIPLE
+}
+
+enum EvaluationStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  ABANDONED
+  INVALIDATED
+}
+
+enum AttemptInvalidationReason {
+  SAFETY_WITHDRAWAL
+  EXPIRY
+  ADMINISTRATIVE
+}
+
+enum CommunityPostKind {
+  QUESTION
+  DISCUSSION
+  RESOURCE
+}
+
+enum CommunityItemState {
+  VISIBLE
+  HIDDEN
+  REMOVED
+  DELETED
+  WITHDRAWN
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportTargetKind {
+  POST
+  COMMENT
+}
+
+enum ModerationActionKind {
+  HIDE
+  RESTORE
+  REMOVE
+  RESET_ACCEPTED_ANSWER
+  RESOLVE_REPORT
+  DISMISS_REPORT
+}
+
+enum ReactionKind {
+  LIKE
+}
+
+enum RestrictionEventKind {
+  CREATED
+  EXTENDED
+  REVOKED
+}
+
+enum NotificationKind {
+  COMMUNITY_REPLY
+  QUESTION_ANSWER
+  CONTENT_DECISION
+  MODERATION_DECISION
+}
+
+enum ProfileField {
+  DISPLAY_NAME
+  FULL_NAME
+  PROFILE_IMAGE
+  BIOGRAPHY
+  EDUCATIONAL_LEVEL
+  SPECIALTY
+  CONTRIBUTION_AREAS
+}
+
+model User {
+  id                 String        @id @default(uuid()) @db.Uuid
+  // Exactly one role is active; role/status transitions use the event models.
+  primaryRole        UserRole
+  status             AccountStatus @default(PENDING_VERIFICATION)
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+  activatedAt        DateTime?     @db.Timestamptz(6)
+  suspendedAt        DateTime?     @db.Timestamptz(6)
+  disabledAt         DateTime?     @db.Timestamptz(6)
+
+  profile            UserProfile?
+  emailClaim         EmailReservation?        @relation("AccountEmailClaim")
+  invitation         Invitation?              @relation("Invitee")
+  createdInvitations Invitation[]             @relation("InvitationCreator")
+  credential         PasswordCredential?
+  passwordResets     PasswordReset[]
+  sessions           Session[]
+  mfaCredentials     MfaCredential[]
+  verifications      EmailVerification[]
+  emailChanges       EmailChangeRequest[]
+  stateEvents        AccountStateEvent[]      @relation("StateSubject")
+  actedStateEvents   AccountStateEvent[]      @relation("StateActor")
+  roleEvents         RoleChangeEvent[]        @relation("RoleSubject")
+  actedRoleEvents    RoleChangeEvent[]        @relation("RoleActor")
+  auditEvents        AuditEvent[]             @relation("AuditActor")
+  recoveryCases      AdminRecoveryCase[]      @relation("RecoveryRequester")
+  recoveryApprovals  AdminRecoveryApproval[]  @relation("RecoveryApprover")
+  coursesCreated     Course[]                 @relation("CourseCreator")
+  modulesCreated     Module[]                 @relation("ModuleCreator")
+  lessonsCreated     Lesson[]                 @relation("LessonCreator")
+  courseRevisions    CourseRevision[]         @relation("CourseRevisionAuthor")
+  moduleRevisions    ModuleRevision[]         @relation("ModuleRevisionAuthor")
+  lessonRevisions    LessonRevision[]         @relation("LessonRevisionAuthor")
+  contentReviews     ContentReviewEvent[]     @relation("ContentReviewer")
+  lessonProgress     LessonProgress[]
+  questionsCreated   AssessmentQuestion[]     @relation("QuestionCreator")
+  questionRevisions  QuestionRevision[]       @relation("QuestionRevisionAuthor")
+  evaluationsCreated Evaluation[]             @relation("EvaluationCreator")
+  evaluationRevisions EvaluationRevision[]    @relation("EvaluationRevisionAuthor")
+  attempts           EvaluationAttempt[]
+  posts              CommunityPost[]          @relation("PostAuthor")
+  postRevisions      CommunityPostRevision[]  @relation("PostRevisionAuthor")
+  comments           CommunityComment[]       @relation("CommentAuthor")
+  commentRevisions   CommunityCommentRevision[] @relation("CommentRevisionAuthor")
+  reactions          CommunityReaction[]
+  reports            ContentReport[]          @relation("ReportAuthor")
+  moderationActions  ModerationAction[]       @relation("Moderator")
+  issuedRestrictions CommunityRestriction[]  @relation("RestrictionIssuer")
+  endedRestrictions  CommunityRestriction[]  @relation("RestrictionEnder")
+  communityRestrictions CommunityRestriction[] @relation("RestrictedUser")
+  bootstrapRecord   AdminContinuity?         @relation("BootstrapAdmin")
+  restrictionEvents  RestrictionEvent[]        @relation("RestrictionActor")
+  notifications      CommunityNotification[]
+
+  @@index([primaryRole, status])
+  @@index([status, createdAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  displayName       String
+  fullName          String?
+  biography         String?
+  profileImageKey   String?
+  educationalLevel  String?
+  specialty         String?
+  contributionAreas String[] @default([])
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  visibilitySettings ProfileVisibility[]
+
+  @@map("user_profiles")
+}
+
+model ProfileVisibility {
+  id         String      @id @default(uuid()) @db.Uuid
+  profileId  String      @db.Uuid
+  field      ProfileField
+  isPublic   Boolean     @default(false)
+  updatedAt  DateTime    @updatedAt @db.Timestamptz(6)
+
+  profile UserProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  @@unique([profileId, field])
+  @@map("profile_visibility")
+}
+
+// Reservations are live claims only; release/expiry removes the row. The DB
+// Store the canonicalized, complete address here (trim + normalized domain,
+// case-insensitive comparison; no provider-specific dot/plus rewriting).
+// Claims are live only; release/expiry removes or transfers the row. A database
+// trigger must enforce one owner across user/invitation/email-change records.
+model EmailReservation {
+  id                  String        @id @default(uuid()) @db.Uuid
+  // Enforce lowercase canonical storage and UNIQUE(lower(canonicalEmail)) in SQL.
+  canonicalEmail      String        @unique @db.VarChar(320)
+  kind                EmailClaimKind
+  createdAt           DateTime      @default(now()) @db.Timestamptz(6)
+  expiresAt           DateTime?     @db.Timestamptz(6)
+  userId              String?       @unique @db.Uuid
+
+  user              User?              @relation("AccountEmailClaim", fields: [userId], references: [id], onDelete: Restrict)
+  invitation        Invitation?        @relation("InviteEmailClaim")
+  emailChangeRequest EmailChangeRequest? @relation("EmailChangeEmailClaim")
+  verifications     EmailVerification[]
+
+  @@index([expiresAt])
+  @@map("email_reservations")
+}
+
+model EmailVerification {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @db.Uuid
+  emailReservationId String             @db.Uuid
+  purpose            VerificationPurpose
+  codeDigest         String             @db.VarChar(128)
+  status             TokenStatus        @default(ACTIVE)
+  attemptCount       Int                @default(0)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(6)
+  expiresAt          DateTime           @db.Timestamptz(6)
+  usedAt             DateTime?          @db.Timestamptz(6)
+  revokedAt          DateTime?          @db.Timestamptz(6)
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  emailReservation  EmailReservation @relation(fields: [emailReservationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, status])
+  @@index([emailReservationId, status])
+  @@index([expiresAt])
+  @@map("email_verifications")
+}
+
+model EmailChangeRequest {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @db.Uuid
+  emailReservationId String?  @unique @db.Uuid
+  requestedAt        DateTime @default(now()) @db.Timestamptz(6)
+  verifiedAt         DateTime? @db.Timestamptz(6)
+  completedAt        DateTime? @db.Timestamptz(6)
+  cancelledAt        DateTime? @db.Timestamptz(6)
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  emailReservation  EmailReservation? @relation("EmailChangeEmailClaim", fields: [emailReservationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, requestedAt])
+  @@map("email_change_requests")
+}
+
+model Invitation {
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @unique @db.Uuid
+  emailReservationId String?          @unique @db.Uuid
+  invitedRole        UserRole
+  tokenDigest        String           @unique @db.VarChar(128)
+  status             InvitationStatus @default(PENDING)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(6)
+  expiresAt          DateTime         @db.Timestamptz(6)
+  acceptedAt         DateTime?        @db.Timestamptz(6)
+  revokedAt          DateTime?        @db.Timestamptz(6)
+  createdById        String           @db.Uuid
+
+  user              User              @relation("Invitee", fields: [userId], references: [id], onDelete: Restrict)
+  emailReservation  EmailReservation? @relation("InviteEmailClaim", fields: [emailReservationId], references: [id], onDelete: SetNull)
+  createdBy         User              @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@map("invitations")
+}
+
+model PasswordCredential {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @db.Uuid
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  changedAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("password_credentials")
+}
+
+model PasswordReset {
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String      @db.Uuid
+  tokenDigest String     @unique @db.VarChar(128)
+  status     TokenStatus @default(ACTIVE)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(6)
+  expiresAt  DateTime    @db.Timestamptz(6)
+  usedAt     DateTime?   @db.Timestamptz(6)
+  revokedAt  DateTime?   @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([expiresAt])
+  @@map("password_resets")
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  tokenDigest  String    @unique @db.VarChar(128)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt    DateTime  @db.Timestamptz(6)
+  lastActivityAt DateTime @default(now()) @db.Timestamptz(6)
+  revokedAt    DateTime? @db.Timestamptz(6)
+  revokeReason String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model MfaCredential {
+  id                     String    @id @default(uuid()) @db.Uuid
+  userId                 String    @db.Uuid
+  method                 MfaMethod
+  encryptedSecret        Bytes?
+  publicKey              Bytes?
+  credentialIdDigest     String?   @unique @db.VarChar(128)
+  signCount              BigInt?
+  enabledAt              DateTime? @db.Timestamptz(6)
+  lastVerifiedAt         DateTime? @db.Timestamptz(6)
+  revokedAt              DateTime? @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, enabledAt, revokedAt])
+  @@map("mfa_credentials")
+}
+
+model AccountStateEvent {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @db.Uuid
+  actorUserId   String?       @db.Uuid
+  fromStatus    AccountStatus?
+  toStatus      AccountStatus
+  reasonCode    String?
+  occurredAt    DateTime      @default(now()) @db.Timestamptz(6)
+  auditEventId  String        @unique @db.Uuid
+
+  user       User       @relation("StateSubject", fields: [userId], references: [id], onDelete: Restrict)
+  actor      User?      @relation("StateActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  auditEvent AuditEvent @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt])
+  @@map("account_state_events")
+}
+
+model RoleChangeEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  actorUserId   String    @db.Uuid
+  fromRole      UserRole?
+  toRole        UserRole
+  reasonCode    String?
+  occurredAt    DateTime  @default(now()) @db.Timestamptz(6)
+  auditEventId  String    @unique @db.Uuid
+
+  user       User       @relation("RoleSubject", fields: [userId], references: [id], onDelete: Restrict)
+  actor      User       @relation("RoleActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  auditEvent AuditEvent @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt])
+  @@map("role_change_events")
+}
+
+model AdminContinuity {
+  // Keep this row under a transaction-level lock for bootstrap and last-Admin
+  // checks; a PostgreSQL CHECK must restrict id to the singleton value.
+  id                    String    @id @default("singleton")
+  bootstrapCompletedAt  DateTime? @db.Timestamptz(6)
+  bootstrapAdminUserId  String?   @unique @db.Uuid
+  bootstrapAuditEventId String?   @unique @db.Uuid
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+
+  bootstrapAdmin User?       @relation("BootstrapAdmin", fields: [bootstrapAdminUserId], references: [id], onDelete: Restrict)
+  bootstrapAudit AuditEvent? @relation("BootstrapAudit", fields: [bootstrapAuditEventId], references: [id], onDelete: Restrict)
+
+  @@map("admin_continuity")
+}
+
+model AdminRecoveryCase {
+  id                   String            @id @default(uuid()) @db.Uuid
+  status               RecoveryCaseStatus @default(OPEN)
+  reasonCode           String
+  requestedAt          DateTime          @default(now()) @db.Timestamptz(6)
+  closedAt             DateTime?         @db.Timestamptz(6)
+  requesterUserId      String?           @db.Uuid
+  openedAuditEventId   String            @unique @db.Uuid
+  approvals            AdminRecoveryApproval[]
+
+  requester User?      @relation("RecoveryRequester", fields: [requesterUserId], references: [id], onDelete: Restrict)
+  auditEvent AuditEvent @relation("RecoveryCaseOpened", fields: [openedAuditEventId], references: [id], onDelete: Restrict)
+
+  @@index([status, requestedAt])
+  @@map("admin_recovery_cases")
+}
+
+model AdminRecoveryApproval {
+  id              String           @id @default(uuid()) @db.Uuid
+  caseId          String           @db.Uuid
+  approverUserId  String?          @db.Uuid
+  actorKind       AuditActorKind
+  decision        RecoveryDecision
+  reasonCode      String?
+  decidedAt       DateTime         @default(now()) @db.Timestamptz(6)
+  auditEventId    String           @unique @db.Uuid
+
+  recoveryCase AdminRecoveryCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  approver     User?             @relation("RecoveryApprover", fields: [approverUserId], references: [id], onDelete: Restrict)
+  auditEvent   AuditEvent        @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, decidedAt])
+  @@map("admin_recovery_approvals")
+}
+
+model AuditEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  actorKind       AuditActorKind
+  actorUserId     String?        @db.Uuid
+  actionCode      String         @db.VarChar(120)
+  targetDomain    String         @db.VarChar(80)
+  targetType      String         @db.VarChar(100)
+  targetId        String?        @db.VarChar(160)
+  occurredAt      DateTime       @default(now()) @db.Timestamptz(6)
+  outcome         AuditOutcome
+  correlationId   String?        @db.VarChar(128)
+  schemaVersion   Int            @default(1)
+  // Append-only by DB privilege/trigger; metadata must exclude secrets and
+  // full private content. Audit-log reads are separately authorized and audited.
+  safeMetadata    Json?
+
+  actor             User?                   @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  stateEvent        AccountStateEvent?
+  roleEvent         RoleChangeEvent?
+  bootstrapRecord   AdminContinuity?        @relation("BootstrapAudit")
+  recoveryCase      AdminRecoveryCase?      @relation("RecoveryCaseOpened")
+  recoveryApproval  AdminRecoveryApproval?
+  contentReviews    ContentReviewEvent[]
+  evaluationWithdrawals EvaluationRevision[] @relation("EvaluationWithdrawalAudit")
+  moderationAction  ModerationAction?
+  restrictionEvents RestrictionEvent[]
+
+  @@index([occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([targetDomain, targetType, targetId, occurredAt])
+  @@index([correlationId])
+  @@map("audit_events")
+}
+
+model Course {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(180)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  createdBy   User               @relation("CourseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisions   CourseRevision[]
+  modules     Module[]
+  publications CoursePublication[]
+  evaluationContexts EvaluationContext[]
+
+  @@map("courses")
+}
+
+model CourseRevision {
+  id          String        @id @default(uuid()) @db.Uuid
+  courseId    String        @db.Uuid
+  revisionNo  Int
+  status      ContentStatus @default(DRAFT)
+  createdById String        @db.Uuid
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  submittedAt DateTime?     @db.Timestamptz(6)
+
+  course       Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation("CourseRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  translations CourseTranslation[]
+  publications CoursePublication[]
+
+  @@unique([courseId, revisionNo])
+  @@unique([id, courseId])
+  @@map("course_revisions")
+}
+
+model CourseTranslation {
+  id               String   @id @default(uuid()) @db.Uuid
+  courseRevisionId String   @db.Uuid
+  locale           Locale
+  title            String
+  summary          String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  courseRevision CourseRevision @relation(fields: [courseRevisionId], references: [id], onDelete: Restrict)
+  publications   CoursePublication[]
+
+  @@unique([courseRevisionId, locale])
+  @@unique([id, courseRevisionId, locale])
+  @@map("course_translations")
+}
+
+model CoursePublication {
+  id               String   @id @default(uuid()) @db.Uuid
+  courseId         String   @db.Uuid
+  locale           Locale
+  courseRevisionId String   @db.Uuid
+  translationId    String   @db.Uuid
+  publishedAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  course       Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  revision     CourseRevision   @relation(fields: [courseRevisionId, courseId], references: [id, courseId], onDelete: Restrict)
+  translation  CourseTranslation @relation(fields: [translationId, courseRevisionId, locale], references: [id, courseRevisionId, locale], onDelete: Restrict)
+
+  @@unique([courseId, locale])
+  @@index([courseRevisionId])
+  @@map("course_publications")
+}
+
+model Module {
+  id          String   @id @default(uuid()) @db.Uuid
+  courseId    String   @db.Uuid
+  position    Int
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("ModuleCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisions    ModuleRevision[]
+  lessons      Lesson[]
+  publications ModulePublication[]
+  evaluationContexts EvaluationContext[]
+
+  @@unique([courseId, position])
+  @@map("modules")
+}
+
+model ModuleRevision {
+  id          String        @id @default(uuid()) @db.Uuid
+  moduleId    String        @db.Uuid
+  revisionNo  Int
+  status      ContentStatus @default(DRAFT)
+  createdById String        @db.Uuid
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+
+  module       Module               @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation("ModuleRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  translations ModuleTranslation[]
+  publications ModulePublication[]
+
+  @@unique([moduleId, revisionNo])
+  @@unique([id, moduleId])
+  @@map("module_revisions")
+}
+
+model ModuleTranslation {
+  id               String   @id @default(uuid()) @db.Uuid
+  moduleRevisionId String   @db.Uuid
+  locale           Locale
+  title            String
+  summary          String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  moduleRevision ModuleRevision @relation(fields: [moduleRevisionId], references: [id], onDelete: Restrict)
+  publications   ModulePublication[]
+
+  @@unique([moduleRevisionId, locale])
+  @@unique([id, moduleRevisionId, locale])
+  @@map("module_translations")
+}
+
+model ModulePublication {
+  id               String   @id @default(uuid()) @db.Uuid
+  moduleId         String   @db.Uuid
+  locale           Locale
+  moduleRevisionId String   @db.Uuid
+  translationId    String   @db.Uuid
+  publishedAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  module       Module            @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  revision     ModuleRevision    @relation(fields: [moduleRevisionId, moduleId], references: [id, moduleId], onDelete: Restrict)
+  translation  ModuleTranslation @relation(fields: [translationId, moduleRevisionId, locale], references: [id, moduleRevisionId, locale], onDelete: Restrict)
+
+  @@unique([moduleId, locale])
+  @@index([moduleRevisionId])
+  @@map("module_publications")
+}
+
+model Lesson {
+  id          String   @id @default(uuid()) @db.Uuid
+  moduleId    String   @db.Uuid
+  position    Int
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  module       Module              @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("LessonCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisions    LessonRevision[]
+  publications LessonPublication[]
+  evaluationContexts EvaluationContext[]
+
+  @@unique([moduleId, position])
+  @@map("lessons")
+}
+
+model LessonRevision {
+  id          String        @id @default(uuid()) @db.Uuid
+  lessonId    String        @db.Uuid
+  revisionNo  Int
+  status      ContentStatus @default(DRAFT)
+  content     Json
+  sourceRefs  Json?
+  createdById String        @db.Uuid
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+
+  lesson       Lesson               @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation("LessonRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  translations LessonTranslation[]
+  publications LessonPublication[]
+  progress     LessonProgress[]
+  resources    LessonResource[]
+
+  @@unique([lessonId, revisionNo])
+  @@unique([id, lessonId])
+  @@map("lesson_revisions")
+}
+
+model LessonTranslation {
+  id               String   @id @default(uuid()) @db.Uuid
+  lessonRevisionId String   @db.Uuid
+  locale           Locale
+  title            String
+  content          Json
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  lessonRevision LessonRevision @relation(fields: [lessonRevisionId], references: [id], onDelete: Restrict)
+  publications   LessonPublication[]
+  progress       LessonProgress[]
+
+  @@unique([lessonRevisionId, locale])
+  @@unique([id, lessonRevisionId, locale])
+  @@map("lesson_translations")
+}
+
+model LessonPublication {
+  id               String   @id @default(uuid()) @db.Uuid
+  lessonId         String   @db.Uuid
+  locale           Locale
+  lessonRevisionId String   @db.Uuid
+  translationId    String   @db.Uuid
+  publishedAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  lesson       Lesson            @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  revision     LessonRevision    @relation(fields: [lessonRevisionId, lessonId], references: [id, lessonId], onDelete: Restrict)
+  translation  LessonTranslation @relation(fields: [translationId, lessonRevisionId, locale], references: [id, lessonRevisionId, locale], onDelete: Restrict)
+
+  @@unique([lessonId, locale])
+  @@index([lessonRevisionId])
+  @@map("lesson_publications")
+}
+
+model LessonResource {
+  id               String       @id @default(uuid()) @db.Uuid
+  lessonRevisionId String       @db.Uuid
+  kind             ResourceKind
+  storageKey       String?
+  externalUrl      String?
+  position         Int
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+
+  lessonRevision LessonRevision @relation(fields: [lessonRevisionId], references: [id], onDelete: Restrict)
+
+  @@unique([lessonRevisionId, position])
+  @@map("lesson_resources")
+}
+
+model ContentReviewEvent {
+  id             String         @id @default(uuid()) @db.Uuid
+  targetType     String         @db.VarChar(40)
+  targetRevisionId String       @db.Uuid
+  reviewerId     String         @db.Uuid
+  decision       ReviewDecision
+  reasonCode     String?
+  occurredAt     DateTime       @default(now()) @db.Timestamptz(6)
+  auditEventId   String         @unique @db.Uuid
+
+  reviewer   User       @relation("ContentReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  auditEvent AuditEvent @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([targetType, targetRevisionId, occurredAt])
+  @@map("content_review_events")
+}
+
+model LessonProgress {
+  // One row per exact revision and locale. A newer revision starts separate
+  // progress; resume uses most-recent lastAccessedAt; aggregates are derived.
+  id               String         @id @default(uuid()) @db.Uuid
+  studentId        String         @db.Uuid
+  lessonRevisionId String         @db.Uuid
+  lessonTranslationId String      @db.Uuid
+  locale           Locale
+  status           ProgressStatus @default(NOT_STARTED)
+  startedAt        DateTime?      @db.Timestamptz(6)
+  lastAccessedAt   DateTime?      @db.Timestamptz(6)
+  completedAt      DateTime?      @db.Timestamptz(6)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(6)
+
+  student        User           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  lessonRevision LessonRevision @relation(fields: [lessonRevisionId], references: [id], onDelete: Restrict)
+  lessonTranslation LessonTranslation @relation(fields: [lessonTranslationId, lessonRevisionId, locale], references: [id, lessonRevisionId, locale], onDelete: Restrict)
+
+  @@unique([studentId, lessonRevisionId, locale])
+  @@index([studentId, lastAccessedAt])
+  @@index([lessonRevisionId, status])
+  @@map("lesson_progress")
+}
+
+model AssessmentQuestion {
+  id          String   @id @default(uuid()) @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  createdBy User              @relation("QuestionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisions QuestionRevision[]
+
+  @@map("assessment_questions")
+}
+
+model QuestionRevision {
+  id          String       @id @default(uuid()) @db.Uuid
+  questionId  String       @db.Uuid
+  revisionNo  Int
+  questionType QuestionType
+  status      ContentStatus @default(DRAFT)
+  createdById String       @db.Uuid
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+
+  question      AssessmentQuestion        @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  createdBy     User                      @relation("QuestionRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  translations  QuestionTranslation[]
+  options       AnswerOption[]
+  evaluationLinks EvaluationQuestion[]
+  attemptQuestions AttemptQuestionSnapshot[]
+
+  @@unique([questionId, revisionNo])
+  @@unique([id, questionId])
+  @@map("question_revisions")
+}
+
+model QuestionTranslation {
+  id                 String   @id @default(uuid()) @db.Uuid
+  questionRevisionId String   @db.Uuid
+  locale             Locale
+  prompt             String
+  explanation        String?
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+
+  questionRevision QuestionRevision @relation(fields: [questionRevisionId], references: [id], onDelete: Restrict)
+  optionTranslations OptionTranslation[]
+  attemptQuestions AttemptQuestionSnapshot[]
+
+  @@unique([questionRevisionId, locale])
+  @@unique([id, questionRevisionId, locale])
+  @@unique([id, questionRevisionId])
+  @@map("question_translations")
+}
+
+model AnswerOption {
+  id                 String   @id @default(uuid()) @db.Uuid
+  questionRevisionId String   @db.Uuid
+  position           Int
+  // Server-only scoring key; SINGLE/MULTIPLE cardinality is DB-trigger validated.
+  isCorrect          Boolean
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+
+  questionRevision QuestionRevision @relation(fields: [questionRevisionId], references: [id], onDelete: Restrict)
+  translations     OptionTranslation[]
+  attemptOptions   AttemptOptionSnapshot[]
+
+  @@unique([questionRevisionId, position])
+  @@unique([id, questionRevisionId])
+  @@map("answer_options")
+}
+
+model OptionTranslation {
+  id                    String   @id @default(uuid()) @db.Uuid
+  answerOptionId        String   @db.Uuid
+  questionTranslationId String   @db.Uuid
+  label                 String
+
+  answerOption        AnswerOption        @relation(fields: [answerOptionId], references: [id], onDelete: Restrict)
+  questionTranslation QuestionTranslation @relation(fields: [questionTranslationId], references: [id], onDelete: Restrict)
+  attemptOptions      AttemptOptionSnapshot[]
+
+  @@unique([answerOptionId, questionTranslationId])
+  @@unique([id, answerOptionId])
+  @@map("option_translations")
+}
+
+model Evaluation {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(180)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  createdBy   User                @relation("EvaluationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisions   EvaluationRevision[]
+  publications EvaluationPublication[]
+  attempts    EvaluationAttempt[]
+  contexts    EvaluationContext[]
+
+  @@map("evaluations")
+}
+
+model EvaluationContext {
+  id           String  @id @default(uuid()) @db.Uuid
+  evaluationId String  @db.Uuid
+  courseId     String? @db.Uuid
+  moduleId     String? @db.Uuid
+  lessonId     String? @db.Uuid
+
+  evaluation Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  course     Course?    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  module     Module?    @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  lesson     Lesson?    @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  @@unique([evaluationId, courseId])
+  @@unique([evaluationId, moduleId])
+  @@unique([evaluationId, lessonId])
+  @@index([courseId])
+  @@index([moduleId])
+  @@index([lessonId])
+  @@map("evaluation_contexts")
+}
+
+model EvaluationRevision {
+  id                    String           @id @default(uuid()) @db.Uuid
+  evaluationId          String           @db.Uuid
+  revisionNo            Int
+  status                EvaluationStatus @default(DRAFT)
+  timeLimitSeconds      Int?
+  passingPercent        Decimal?         @db.Decimal(5, 2)
+  safetyWithdrawnAt     DateTime?        @db.Timestamptz(6)
+  withdrawalAuditEventId String?         @unique @db.Uuid
+  createdById           String           @db.Uuid
+  createdAt             DateTime         @default(now()) @db.Timestamptz(6)
+
+  evaluation  Evaluation         @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("EvaluationRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  translations EvaluationTranslation[]
+  questions   EvaluationQuestion[]
+  publications EvaluationPublication[]
+  attempts    EvaluationAttempt[]
+  withdrawalAudit AuditEvent?    @relation("EvaluationWithdrawalAudit", fields: [withdrawalAuditEventId], references: [id], onDelete: Restrict)
+
+  @@unique([evaluationId, revisionNo])
+  @@unique([id, evaluationId])
+  @@map("evaluation_revisions")
+}
+
+model EvaluationTranslation {
+  id                   String   @id @default(uuid()) @db.Uuid
+  evaluationRevisionId String   @db.Uuid
+  locale               Locale
+  title                String
+  instructions         String?
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+
+  evaluationRevision EvaluationRevision @relation(fields: [evaluationRevisionId], references: [id], onDelete: Restrict)
+  publications       EvaluationPublication[]
+  attempts           EvaluationAttempt[]
+
+  @@unique([evaluationRevisionId, locale])
+  @@unique([id, evaluationRevisionId, locale])
+  @@map("evaluation_translations")
+}
+
+model EvaluationQuestion {
+  id                   String   @id @default(uuid()) @db.Uuid
+  evaluationRevisionId String   @db.Uuid
+  questionRevisionId   String   @db.Uuid
+  position             Int
+  points               Decimal  @default(1) @db.Decimal(7, 3)
+
+  evaluationRevision EvaluationRevision @relation(fields: [evaluationRevisionId], references: [id], onDelete: Restrict)
+  questionRevision   QuestionRevision   @relation(fields: [questionRevisionId], references: [id], onDelete: Restrict)
+  attemptQuestions   AttemptQuestionSnapshot[]
+
+  @@unique([evaluationRevisionId, position])
+  @@unique([evaluationRevisionId, questionRevisionId])
+  @@unique([id, questionRevisionId])
+  @@map("evaluation_questions")
+}
+
+model EvaluationPublication {
+  id                   String   @id @default(uuid()) @db.Uuid
+  evaluationId         String   @db.Uuid
+  locale               Locale
+  evaluationRevisionId String   @db.Uuid
+  translationId        String   @db.Uuid
+  publishedAt          DateTime @default(now()) @db.Timestamptz(6)
+
+  evaluation Evaluation          @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  revision   EvaluationRevision  @relation(fields: [evaluationRevisionId, evaluationId], references: [id, evaluationId], onDelete: Restrict)
+  translation EvaluationTranslation @relation(fields: [translationId, evaluationRevisionId, locale], references: [id, evaluationRevisionId, locale], onDelete: Restrict)
+
+  @@unique([evaluationId, locale])
+  @@map("evaluation_publications")
+}
+
+model EvaluationAttempt {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  studentId             String                  @db.Uuid
+  evaluationId          String                  @db.Uuid
+  evaluationRevisionId  String                  @db.Uuid
+  evaluationTranslationId String                @db.Uuid
+  locale                Locale
+  status                AttemptStatus           @default(IN_PROGRESS)
+  scoringPolicyVersion  Int                     @default(1)
+  passingPercentSnapshot Decimal?                @db.Decimal(5, 2)
+  timeLimitSecondsSnapshot Int?
+  startedAt             DateTime                @default(now()) @db.Timestamptz(6)
+  expiresAt             DateTime?               @db.Timestamptz(6)
+  submittedAt           DateTime?               @db.Timestamptz(6)
+  invalidatedAt         DateTime?               @db.Timestamptz(6)
+  invalidationReason    AttemptInvalidationReason?
+
+  student             User                  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  evaluation          Evaluation            @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  evaluationRevision  EvaluationRevision    @relation(fields: [evaluationRevisionId, evaluationId], references: [id, evaluationId], onDelete: Restrict)
+  evaluationTranslation EvaluationTranslation @relation(fields: [evaluationTranslationId, evaluationRevisionId, locale], references: [id, evaluationRevisionId, locale], onDelete: Restrict)
+  questions           AttemptQuestionSnapshot[]
+  result              AttemptResult?
+
+  @@index([studentId, evaluationId, startedAt])
+  @@index([status, expiresAt])
+  // Add a PostgreSQL partial unique index on (studentId, evaluationId)
+  // WHERE status = 'IN_PROGRESS' in the migration.
+  // Creation/submission are transactional. Score uses exact-set matching for
+  // both question types, no partial credit; unanswered items score zero.
+  @@map("evaluation_attempts")
+}
+
+model AttemptQuestionSnapshot {
+  id                    String   @id @default(uuid()) @db.Uuid
+  attemptId             String   @db.Uuid
+  evaluationQuestionId  String   @db.Uuid
+  questionRevisionId    String   @db.Uuid
+  questionTranslationId String   @db.Uuid
+  position              Int
+  pointsSnapshot        Decimal  @db.Decimal(7, 3)
+  promptSnapshot        String
+  explanationSnapshot   String?
+
+  attempt             EvaluationAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  evaluationQuestion  EvaluationQuestion @relation(fields: [evaluationQuestionId, questionRevisionId], references: [id, questionRevisionId], onDelete: Restrict)
+  questionRevision    QuestionRevision   @relation(fields: [questionRevisionId], references: [id], onDelete: Restrict)
+  questionTranslation QuestionTranslation @relation(fields: [questionTranslationId, questionRevisionId], references: [id, questionRevisionId], onDelete: Restrict)
+  options             AttemptOptionSnapshot[]
+  answer              AttemptAnswer?
+
+  @@unique([attemptId, position])
+  @@unique([attemptId, evaluationQuestionId])
+  @@unique([id, attemptId])
+  @@unique([id, questionRevisionId])
+  @@map("attempt_question_snapshots")
+}
+
+model AttemptOptionSnapshot {
+  id                    String   @id @default(uuid()) @db.Uuid
+  attemptQuestionId     String   @db.Uuid
+  questionRevisionId    String   @db.Uuid
+  answerOptionId        String   @db.Uuid
+  optionTranslationId   String   @db.Uuid
+  position              Int
+  labelSnapshot         String
+
+  attemptQuestion AttemptQuestionSnapshot @relation(fields: [attemptQuestionId, questionRevisionId], references: [id, questionRevisionId], onDelete: Restrict)
+  answerOption    AnswerOption             @relation(fields: [answerOptionId, questionRevisionId], references: [id, questionRevisionId], onDelete: Restrict)
+  translation     OptionTranslation        @relation(fields: [optionTranslationId, answerOptionId], references: [id, answerOptionId], onDelete: Restrict)
+  selectedBy      AttemptSelectedOption[]
+
+  @@unique([attemptQuestionId, position])
+  @@unique([id, attemptQuestionId])
+  @@map("attempt_option_snapshots")
+}
+
+model AttemptAnswer {
+  id                    String   @id @default(uuid()) @db.Uuid
+  attemptQuestionId     String   @unique @db.Uuid
+  savedAt               DateTime @default(now()) @db.Timestamptz(6)
+
+  attemptQuestion AttemptQuestionSnapshot @relation(fields: [attemptQuestionId], references: [id], onDelete: Restrict)
+  selections      AttemptSelectedOption[]
+
+  @@unique([id, attemptQuestionId])
+  @@map("attempt_answers")
+}
+
+model AttemptSelectedOption {
+  answerId         String @db.Uuid
+  attemptQuestionId String @db.Uuid
+  optionSnapshotId String @db.Uuid
+
+  answer        AttemptAnswer          @relation(fields: [answerId, attemptQuestionId], references: [id, attemptQuestionId], onDelete: Restrict)
+  optionSnapshot AttemptOptionSnapshot @relation(fields: [optionSnapshotId, attemptQuestionId], references: [id, attemptQuestionId], onDelete: Restrict)
+
+  @@id([answerId, optionSnapshotId])
+  @@map("attempt_selected_options")
+}
+
+model AttemptResult {
+  id              String   @id @default(uuid()) @db.Uuid
+  attemptId       String   @unique @db.Uuid
+  score           Decimal  @db.Decimal(9, 3)
+  maxScore        Decimal  @db.Decimal(9, 3)
+  percent         Decimal  @db.Decimal(5, 2)
+  passed          Boolean?
+  calculatedAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  attempt EvaluationAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@map("attempt_results")
+}
+
+model CommunityPost {
+  // HIDDEN preserves locale pointers but suppresses reads; REMOVED clears them
+  // by moderator action; DELETED is the author's soft-delete; WITHDRAWN is an
+  // author retraction. All retain revision/evidence history.
+  id                   String             @id @default(uuid()) @db.Uuid
+  authorId             String             @db.Uuid
+  kind                 CommunityPostKind
+  state                CommunityItemState @default(VISIBLE)
+  categoryId           String?            @db.Uuid
+  acceptedAnswerCommentId String?          @unique @db.Uuid
+  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @db.Timestamptz(6)
+  deletedAt            DateTime?          @db.Timestamptz(6)
+  withdrawnAt          DateTime?          @db.Timestamptz(6)
+
+  author          User                       @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  category        CommunityCategory?         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  revisions       CommunityPostRevision[]
+  publications    CommunityPostPublication[]
+  tagLinks        CommunityPostTag[]
+  comments        CommunityComment[]         @relation("PostComments")
+  acceptedAnswer CommunityComment?           @relation("AcceptedAnswer", fields: [acceptedAnswerCommentId], references: [id], onDelete: Restrict)
+  reactions       CommunityReaction[]
+  reports         ContentReport[]            @relation("ReportedPost")
+  moderationActions ModerationAction[]       @relation("ModeratedPost")
+
+  @@index([authorId, createdAt])
+  @@index([kind, state, createdAt])
+  @@map("community_posts")
+}
+
+model CommunityCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  translations CommunityCategoryTranslation[]
+  posts        CommunityPost[]
+
+  @@index([isActive, position])
+  @@map("community_categories")
+}
+
+model CommunityCategoryTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @db.Uuid
+  locale      Locale
+  label       String
+  description String?
+
+  category CommunityCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([categoryId, locale])
+  @@map("community_category_translations")
+}
+
+model CommunityTag {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(120)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  postLinks CommunityPostTag[]
+
+  @@map("community_tags")
+}
+
+model CommunityPostTag {
+  postId String @db.Uuid
+  tagId  String @db.Uuid
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  tag  CommunityTag  @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([postId, tagId])
+  @@map("community_post_tags")
+}
+
+model CommunityPostRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  postId      String   @db.Uuid
+  locale      Locale
+  revisionNo  Int
+  title       String?
+  body        String
+  resourceUrl String?
+  authorId    String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  author    User          @relation("PostRevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  pointers  CommunityPostPublication[]
+
+  @@unique([postId, locale, revisionNo])
+  @@unique([id, postId, locale])
+  @@map("community_post_revisions")
+}
+
+model CommunityPostPublication {
+  id         String   @id @default(uuid()) @db.Uuid
+  postId     String   @db.Uuid
+  locale     Locale
+  revisionId String   @db.Uuid
+  publishedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  post     CommunityPost         @relation(fields: [postId], references: [id], onDelete: Restrict)
+  revision CommunityPostRevision @relation(fields: [revisionId, postId, locale], references: [id, postId, locale], onDelete: Restrict)
+
+  @@unique([postId, locale])
+  @@map("community_post_publications")
+}
+
+model CommunityComment {
+  id           String             @id @default(uuid()) @db.Uuid
+  postId       String             @db.Uuid
+  parentCommentId String?          @db.Uuid
+  authorId     String             @db.Uuid
+  isAnswer     Boolean            @default(false)
+  state        CommunityItemState @default(VISIBLE)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime?          @db.Timestamptz(6)
+
+  post          CommunityPost     @relation("PostComments", fields: [postId], references: [id], onDelete: Restrict)
+  author        User              @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  parent        CommunityComment? @relation("CommentReplies", fields: [parentCommentId], references: [id], onDelete: Restrict)
+  replies       CommunityComment[] @relation("CommentReplies")
+  revisions     CommunityCommentRevision[]
+  acceptedFor   CommunityPost?    @relation("AcceptedAnswer")
+  reports       ContentReport[]   @relation("ReportedComment")
+  moderationActions ModerationAction[] @relation("ModeratedComment")
+
+  @@index([postId, createdAt])
+  @@index([parentCommentId])
+  @@map("community_comments")
+}
+
+model CommunityCommentRevision {
+  id         String   @id @default(uuid()) @db.Uuid
+  commentId  String   @db.Uuid
+  locale     Locale
+  revisionNo Int
+  body       String
+  authorId   String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  comment CommunityComment @relation(fields: [commentId], references: [id], onDelete: Restrict)
+  author  User              @relation("CommentRevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([commentId, locale, revisionNo])
+  @@map("community_comment_revisions")
+}
+
+model CommunityReaction {
+  id        String       @id @default(uuid()) @db.Uuid
+  postId    String       @db.Uuid
+  userId    String       @db.Uuid
+  kind      ReactionKind @default(LIKE)
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  user User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([postId, userId])
+  @@map("community_reactions")
+}
+
+model ContentReport {
+  id          String       @id @default(uuid()) @db.Uuid
+  reporterId  String       @db.Uuid
+  targetKind  ReportTargetKind
+  postId      String?      @db.Uuid
+  commentId   String?      @db.Uuid
+  reasonCode  String
+  details     String?
+  status      ReportStatus @default(OPEN)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  resolvedAt  DateTime?    @db.Timestamptz(6)
+
+  reporter User              @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Restrict)
+  post     CommunityPost?    @relation("ReportedPost", fields: [postId], references: [id], onDelete: Restrict)
+  comment  CommunityComment? @relation("ReportedComment", fields: [commentId], references: [id], onDelete: Restrict)
+  moderationActions ModerationAction[]
+
+  @@unique([reporterId, postId])
+  @@unique([reporterId, commentId])
+  @@index([status, createdAt])
+  @@map("content_reports")
+}
+
+model ModerationAction {
+  // Commit action and central audit event in one transaction. DB trigger checks
+  // target XOR and that the actor is an authorized Admin.
+  id           String              @id @default(uuid()) @db.Uuid
+  moderatorId  String              @db.Uuid
+  postId       String?             @db.Uuid
+  commentId    String?             @db.Uuid
+  reportId     String?             @db.Uuid
+  action       ModerationActionKind
+  reasonCode   String
+  occurredAt   DateTime            @default(now()) @db.Timestamptz(6)
+  auditEventId String              @unique @db.Uuid
+
+  moderator User              @relation("Moderator", fields: [moderatorId], references: [id], onDelete: Restrict)
+  post      CommunityPost?    @relation("ModeratedPost", fields: [postId], references: [id], onDelete: Restrict)
+  comment   CommunityComment? @relation("ModeratedComment", fields: [commentId], references: [id], onDelete: Restrict)
+  report    ContentReport?    @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  auditEvent AuditEvent       @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([postId, occurredAt])
+  @@index([commentId, occurredAt])
+  @@map("moderation_actions")
+}
+
+model CommunityRestriction {
+  // Active state is derived: endedAt IS NULL and (expiresAt IS NULL OR expiresAt > now()).
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  issuedByAdminId String   @db.Uuid
+  reasonCode      String
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt       DateTime? @db.Timestamptz(6)
+  endedAt         DateTime? @db.Timestamptz(6)
+  endedByAdminId  String?  @db.Uuid
+
+  user          User @relation("RestrictedUser", fields: [userId], references: [id], onDelete: Restrict)
+  issuedByAdmin User @relation("RestrictionIssuer", fields: [issuedByAdminId], references: [id], onDelete: Restrict)
+  endedByAdmin  User? @relation("RestrictionEnder", fields: [endedByAdminId], references: [id], onDelete: Restrict)
+  events        RestrictionEvent[]
+
+  @@index([userId, endedAt, expiresAt])
+  @@map("community_restrictions")
+}
+
+model RestrictionEvent {
+  id            String                @id @default(uuid()) @db.Uuid
+  restrictionId String                @db.Uuid
+  actorAdminId  String                @db.Uuid
+  kind          RestrictionEventKind
+  reasonCode    String?
+  expiresAt     DateTime?             @db.Timestamptz(6)
+  occurredAt    DateTime              @default(now()) @db.Timestamptz(6)
+  auditEventId  String                @unique @db.Uuid
+
+  restriction CommunityRestriction @relation(fields: [restrictionId], references: [id], onDelete: Restrict)
+  actor       User                  @relation("RestrictionActor", fields: [actorAdminId], references: [id], onDelete: Restrict)
+  auditEvent  AuditEvent            @relation(fields: [auditEventId], references: [id], onDelete: Restrict)
+
+  @@index([restrictionId, occurredAt])
+  @@map("restriction_events")
+}
+
+model CommunityNotification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  kind       NotificationKind
+  targetType String           @db.VarChar(60)
+  targetId   String           @db.VarChar(160)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(6)
+  readAt     DateTime?        @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, readAt, createdAt])
+  @@map("community_notifications")
+}
